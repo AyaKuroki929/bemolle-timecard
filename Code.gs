@@ -464,7 +464,7 @@ function refreshNakataSheet() {
   const memoMap   = {};
   if (memoSheet) {
     memoSheet.getDataRange().getValues().slice(1).forEach(r => {
-      if (r[0] && r[1] === NAKATA_NAME && r[2]) memoMap[r[0].toString()] = true;
+      if (r[0] && r[1] === NAKATA_NAME && r[2]) memoMap[dateKey_(r[0])] = true;   // メモがある日は、どんなメモでも日当を付けない（2026-12-11 彩さん）
     });
   }
 
@@ -609,6 +609,13 @@ function getDailyAllowance(params) {
   return results.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+// 日報メモの日付の読み方（2026-12-11）：シートに入った日付は Date 型になるので、文字で比べる前に yyyy-MM-dd にそろえる。
+// これが無いと「メモあり→日当空白」が一度も効かず（10/9・12/9・12/10 で日当¥5,000が付いた）、保存したメモが画面から消えて見えた
+function dateKey_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return String(v || '').slice(0, 10);
+}
+
 // ─── 日報メモ ────────────────────────────────────────
 function getMemos(params) {
   if (!params.__admin) { const _t = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); params.from = _t; params.to = _t; }  // 2026-07-14 非管理者は当日のみ
@@ -616,7 +623,7 @@ function getMemos(params) {
   const memos = {};
   rows.slice(1).forEach(r => {
     if (!r[0]) return;
-    const date  = r[0].toString();
+    const date  = dateKey_(r[0]);
     const staff = r[1] || '';
     const memo  = r[2] || '';
     if (params.staff && params.staff !== staff) return;
@@ -633,7 +640,7 @@ function getAllMemos(params) {
   const list = [];
   rows.slice(1).forEach(r => {
     if (!r[0]) return;
-    const date  = r[0].toString();
+    const date  = dateKey_(r[0]);
     const staff = r[1] || '';
     const memo  = r[2] || '';
     if (params.from && date < params.from) return;
@@ -651,7 +658,7 @@ function saveMemo(d) {
   const sheet = sh(SH_MEMOS);
   const rows  = sheet.getDataRange().getValues();
   for (let i = 1; i < rows.length; i++) {
-    if (rows[i][0].toString() === d.date && rows[i][1] === d.staff) {
+    if (dateKey_(rows[i][0]) === d.date && rows[i][1] === d.staff) {
       if (d.text && d.text.trim()) {
         sheet.getRange(i + 1, 3).setValue(d.text);
       } else {
